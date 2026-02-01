@@ -5,14 +5,63 @@ function HistoryPage() {
   const [history, setHistory] = useState([])
   const [filter, setFilter] = useState('all')
   const [expandedIndex, setExpandedIndex] = useState(null)
+  const [draftCustomerReplyById, setDraftCustomerReplyById] = useState({})
+  const [draftAgentFollowUpById, setDraftAgentFollowUpById] = useState({})
 
   useEffect(() => {
     loadHistory()
   }, [])
 
+  const ensureId = (item) => {
+    if (item?.id) return item.id
+    // Prefer crypto.randomUUID where available
+    try {
+      if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
+    } catch {
+      // ignore
+    }
+    return `triage_${Date.now()}_${Math.random().toString(16).slice(2)}`
+  }
+
+  const normalizeHistory = (items) => {
+    let changed = false
+
+    const normalized = (items || []).map((item) => {
+      const next = { ...item }
+      if (!next.id) {
+        next.id = ensureId(next)
+        changed = true
+      }
+
+      // Backward-compat: `responses` existed previously. If present, treat as customer replies.
+      if (Array.isArray(next.responses) && !Array.isArray(next.customerReplies)) {
+        next.customerReplies = next.responses
+        changed = true
+      }
+
+      if (!Array.isArray(next.customerReplies)) {
+        next.customerReplies = []
+        changed = true
+      }
+
+      if (!Array.isArray(next.agentFollowUps)) {
+        next.agentFollowUps = []
+        changed = true
+      }
+
+      return next
+    })
+
+    return { normalized, changed }
+  }
+
   const loadHistory = () => {
     const savedHistory = JSON.parse(localStorage.getItem('triageHistory') || '[]')
-    setHistory(savedHistory)
+    const { normalized, changed } = normalizeHistory(savedHistory)
+    if (changed) {
+      localStorage.setItem('triageHistory', JSON.stringify(normalized))
+    }
+    setHistory(normalized)
   }
 
   const clearHistory = () => {
@@ -31,6 +80,58 @@ function HistoryPage() {
     : sortedHistory.filter(item => item.category === filter)
 
   const categories = [...new Set(history.map(item => item.category))]
+
+  const addCustomerReply = (triageId) => {
+    const draft = (draftCustomerReplyById[triageId] || '').trim()
+    if (!draft) return
+
+    const nextHistory = history.map((item) => {
+      if (item.id !== triageId) return item
+      const replies = Array.isArray(item.customerReplies) ? item.customerReplies : []
+      return {
+        ...item,
+        customerReplies: [
+          ...replies,
+          {
+            id: ensureId({}),
+            author: 'Customer',
+            message: draft,
+            timestamp: new Date().toISOString(),
+          },
+        ],
+      }
+    })
+
+    setHistory(nextHistory)
+    localStorage.setItem('triageHistory', JSON.stringify(nextHistory))
+    setDraftCustomerReplyById((prev) => ({ ...prev, [triageId]: '' }))
+  }
+
+  const addAgentFollowUp = (triageId) => {
+    const draft = (draftAgentFollowUpById[triageId] || '').trim()
+    if (!draft) return
+
+    const nextHistory = history.map((item) => {
+      if (item.id !== triageId) return item
+      const followUps = Array.isArray(item.agentFollowUps) ? item.agentFollowUps : []
+      return {
+        ...item,
+        agentFollowUps: [
+          ...followUps,
+          {
+            id: ensureId({}),
+            author: 'Relay AI',
+            message: draft,
+            timestamp: new Date().toISOString(),
+          },
+        ],
+      }
+    })
+
+    setHistory(nextHistory)
+    localStorage.setItem('triageHistory', JSON.stringify(nextHistory))
+    setDraftAgentFollowUpById((prev) => ({ ...prev, [triageId]: '' }))
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -101,7 +202,7 @@ function HistoryPage() {
         <div className="space-y-4">
           {filteredHistory.map((item, index) => (
             <div
-              key={index}
+              key={item.id || index}
               className="bg-white rounded-lg shadow-md overflow-hidden"
             >
               <div
@@ -127,6 +228,12 @@ function HistoryPage() {
                       }`}>
                         {item.urgency} Urgency
                       </span>
+                      <span className="text-xs bg-gray-100 text-gray-700 px-3 py-1 rounded-full font-semibold">
+                        💬 {(item.customerReplies || []).length} customer
+                      </span>
+                      <span className="text-xs bg-gray-100 text-gray-700 px-3 py-1 rounded-full font-semibold">
+                        🤖 {(item.agentFollowUps || []).length} follow-ups
+                      </span>
                     </div>
                   </div>
                   <div className="text-gray-400 ml-4">
@@ -137,7 +244,7 @@ function HistoryPage() {
 
               {expandedIndex === index && (
                 <div className="border-t border-gray-200 p-4 bg-gray-50">
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     <div>
                       <div className="text-xs font-semibold text-gray-600 mb-1">Full Message</div>
                       <div className="text-sm text-gray-800 bg-white p-3 rounded border border-gray-200">
@@ -157,6 +264,116 @@ function HistoryPage() {
                           <ReactMarkdown>
                             {item.reasoning}
                           </ReactMarkdown>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Customer Replies */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="text-xs font-semibold text-gray-600">Customer Replies</div>
+                        <div className="text-xs text-gray-500">
+                          {(item.customerReplies || []).length} total
+                        </div>
+                      </div>
+
+                      <div className="bg-white rounded border border-gray-200 p-3">
+                        {(item.customerReplies || []).length === 0 ? (
+                          <div className="text-sm text-gray-500">
+                            No customer replies yet.
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            {(item.customerReplies || []).map((r) => (
+                              <div key={r.id} className="border-l-4 border-blue-500 pl-3">
+                                <div className="flex items-center justify-between">
+                                  <div className="text-sm font-semibold text-gray-800">{r.author || 'Customer'}</div>
+                                  <div className="text-xs text-gray-500">{new Date(r.timestamp).toLocaleString()}</div>
+                                </div>
+                                <div className="text-sm text-gray-700 mt-1 whitespace-pre-wrap">
+                                  {r.message}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="mt-4 pt-3 border-t border-gray-200">
+                          <div className="text-xs font-semibold text-gray-600 mb-2">Add a customer reply</div>
+                          <textarea
+                            value={draftCustomerReplyById[item.id] || ''}
+                            onChange={(e) =>
+                              setDraftCustomerReplyById((prev) => ({
+                                ...prev,
+                                [item.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Type the customer's reply..."
+                            className="w-full border border-gray-300 rounded-lg p-3 h-24 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                          />
+                          <div className="mt-2 flex justify-end">
+                            <button
+                              onClick={() => addCustomerReply(item.id)}
+                              className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-semibold"
+                            >
+                              Save Customer Reply
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Relay AI Agent Follow-ups */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="text-xs font-semibold text-gray-600">Relay AI Agent Follow-ups</div>
+                        <div className="text-xs text-gray-500">
+                          {(item.agentFollowUps || []).length} total
+                        </div>
+                      </div>
+
+                      <div className="bg-white rounded border border-gray-200 p-3">
+                        {(item.agentFollowUps || []).length === 0 ? (
+                          <div className="text-sm text-gray-500">
+                            No follow-ups yet.
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            {(item.agentFollowUps || []).map((r) => (
+                              <div key={r.id} className="border-l-4 border-purple-500 pl-3">
+                                <div className="flex items-center justify-between">
+                                  <div className="text-sm font-semibold text-gray-800">{r.author || 'Relay AI'}</div>
+                                  <div className="text-xs text-gray-500">{new Date(r.timestamp).toLocaleString()}</div>
+                                </div>
+                                <div className="text-sm text-gray-700 mt-1 whitespace-pre-wrap">
+                                  {r.message}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="mt-4 pt-3 border-t border-gray-200">
+                          <div className="text-xs font-semibold text-gray-600 mb-2">Add a follow-up</div>
+                          <textarea
+                            value={draftAgentFollowUpById[item.id] || ''}
+                            onChange={(e) =>
+                              setDraftAgentFollowUpById((prev) => ({
+                                ...prev,
+                                [item.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Type the Relay AI agent follow-up..."
+                            className="w-full border border-gray-300 rounded-lg p-3 h-24 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                          />
+                          <div className="mt-2 flex justify-end">
+                            <button
+                              onClick={() => addAgentFollowUp(item.id)}
+                              className="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 font-semibold"
+                            >
+                              Save Follow-up
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>

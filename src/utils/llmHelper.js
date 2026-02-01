@@ -1,15 +1,34 @@
-import Groq from 'groq-sdk';
-
 /**
  * LLM Helper for categorizing customer support messages
  * Using Groq API for AI-powered categorization
+ *
+ * IMPORTANT:
+ * - We lazy-load `groq-sdk` so the app can render even if the SDK fails in the browser.
+ * - If the API key is missing/placeholder, we fall back to mock categorization.
  */
 
-// Initialize Groq client
-const groq = new Groq({
-  apiKey: import.meta.env.VITE_GROQ_API_KEY,
-  dangerouslyAllowBrowser: true // Required for browser-based calls (not recommended for production!)
-});
+let groqClientPromise = null;
+
+async function getGroqClient() {
+  const apiKey = import.meta.env?.VITE_GROQ_API_KEY;
+
+  // Treat missing / placeholder keys as "not configured"
+  if (!apiKey || apiKey === 'your_groq_api_key_here') {
+    throw new Error('Groq API key not configured');
+  }
+
+  if (!groqClientPromise) {
+    groqClientPromise = import('groq-sdk')
+      .then(({ default: Groq }) => {
+        return new Groq({
+          apiKey,
+          dangerouslyAllowBrowser: true, // Local dev only
+        });
+      });
+  }
+
+  return groqClientPromise;
+}
 
 /**
  * Categorize a customer support message using Groq AI
@@ -19,6 +38,7 @@ const groq = new Groq({
  */
 export async function categorizeMessage(message) {
   try {
+    const groq = await getGroqClient();
     const response = await groq.chat.completions.create({
       model: "llama-3.3-70b-versatile",
       messages: [

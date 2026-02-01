@@ -9,6 +9,15 @@ function AnalyzePage() {
   const [results, setResults] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
 
+  const createId = () => {
+    try {
+      if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
+    } catch {
+      // ignore
+    }
+    return `triage_${Date.now()}_${Math.random().toString(16).slice(2)}`
+  }
+
   useEffect(() => {
     // Check for example message from home page
     const exampleMessage = localStorage.getItem('exampleMessage')
@@ -38,12 +47,18 @@ function AnalyzePage() {
       const recommendedAction = getRecommendedAction(category)
       
       const analysisResult = {
+        id: createId(),
         message,
         category,
         urgency,
         recommendedAction,
         reasoning,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        // Conversation threads (persisted in localStorage)
+        customerReplies: [],
+        agentFollowUps: [],
+        // Backward-compat (old field used by previous version)
+        responses: []
       }
 
       setResults(analysisResult)
