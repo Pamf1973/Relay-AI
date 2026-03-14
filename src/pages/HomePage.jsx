@@ -2,20 +2,22 @@ import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 
 function HomePage() {
-  const [stats, setStats] = useState({ total: 0, today: 0 })
+  const [stats, setStats] = useState({ total: 0, today: 0, openTickets: 0, inProgressTickets: 0 })
   const [recentActivity, setRecentActivity] = useState([])
 
   useEffect(() => {
     // Load stats from localStorage
     const history = JSON.parse(localStorage.getItem('triageHistory') || '[]')
     const today = new Date().toDateString()
-    const todayCount = history.filter(item => 
+    const todayCount = history.filter(item =>
       new Date(item.timestamp).toDateString() === today
     ).length
 
     setStats({
       total: history.length,
-      today: todayCount
+      today: todayCount,
+      openTickets: history.filter(i => (i.workflowStatus || 'Open') === 'Open').length,
+      inProgressTickets: history.filter(i => i.workflowStatus === 'In Progress').length,
     })
 
     // Get recent 3 items
@@ -34,15 +36,15 @@ function HomePage() {
             AI-powered message categorization and routing for customer support teams
           </p>
           <p className="text-gray-700">
-            Relay AI is a subscription-based customer operations platform that uses AI to categorize, 
-            prioritize, and route incoming customer messages for small businesses. Our SaaS model is 
-            built around boosting team efficiency and enabling companies to handle more customer 
+            Relay AI is a subscription-based customer operations platform that uses AI to categorize,
+            prioritize, and route incoming customer messages for small businesses. Our SaaS model is
+            built around boosting team efficiency and enabling companies to handle more customer
             volume without hiring additional support staff.
           </p>
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-2 gap-4 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
             <div className="text-3xl font-bold text-blue-600">{stats.total}</div>
             <div className="text-sm text-gray-600">Total Messages Analyzed</div>
@@ -50,6 +52,14 @@ function HomePage() {
           <div className="bg-green-50 border border-green-200 rounded-lg p-6">
             <div className="text-3xl font-bold text-green-600">{stats.today}</div>
             <div className="text-sm text-gray-600">Analyzed Today</div>
+          </div>
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6">
+            <div className="text-3xl font-bold text-yellow-600">{stats.openTickets}</div>
+            <div className="text-sm text-gray-600">🟡 Open Tickets</div>
+          </div>
+          <div className="bg-orange-50 border border-orange-200 rounded-lg p-6">
+            <div className="text-3xl font-bold text-orange-600">{stats.inProgressTickets}</div>
+            <div className="text-sm text-gray-600">🔵 In Progress</div>
           </div>
         </div>
 
@@ -111,11 +121,10 @@ function HomePage() {
                         <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
                           {item.category}
                         </span>
-                        <span className={`text-xs px-2 py-1 rounded ${
-                          item.urgency === 'High' ? 'bg-red-100 text-red-800' :
-                          item.urgency === 'Medium' ? 'bg-yellow-100 text-yellow-800' :
-                          'bg-green-100 text-green-800'
-                        }`}>
+                        <span className={`text-xs px-2 py-1 rounded ${item.urgency === 'High' ? 'bg-red-100 text-red-800' :
+                            item.urgency === 'Medium' ? 'bg-yellow-100 text-yellow-800' :
+                              'bg-green-100 text-green-800'
+                          }`}>
                           {item.urgency}
                         </span>
                       </div>

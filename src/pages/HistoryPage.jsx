@@ -49,6 +49,11 @@ function HistoryPage() {
         changed = true
       }
 
+      if (!next.workflowStatus) {
+        next.workflowStatus = 'Open'
+        changed = true
+      }
+
       return next
     })
 
@@ -71,12 +76,12 @@ function HistoryPage() {
     }
   }
 
-  const sortedHistory = [...history].sort((a, b) => 
+  const sortedHistory = [...history].sort((a, b) =>
     a.message.localeCompare(b.message)
   )
-  
-  const filteredHistory = filter === 'all' 
-    ? sortedHistory 
+
+  const filteredHistory = filter === 'all'
+    ? sortedHistory
     : sortedHistory.filter(item => item.category === filter)
 
   const categories = [...new Set(history.map(item => item.category))]
@@ -133,6 +138,14 @@ function HistoryPage() {
     setDraftAgentFollowUpById((prev) => ({ ...prev, [triageId]: '' }))
   }
 
+  const updateWorkflowStatus = (triageId, newStatus) => {
+    const nextHistory = history.map((item) =>
+      item.id === triageId ? { ...item, workflowStatus: newStatus } : item
+    )
+    setHistory(nextHistory)
+    localStorage.setItem('triageHistory', JSON.stringify(nextHistory))
+  }
+
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-6xl mx-auto px-4">
@@ -157,11 +170,10 @@ function HistoryPage() {
             <div className="flex flex-wrap gap-2 mb-6">
               <button
                 onClick={() => setFilter('all')}
-                className={`px-4 py-2 rounded-lg font-semibold ${
-                  filter === 'all'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
+                className={`px-4 py-2 rounded-lg font-semibold ${filter === 'all'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
               >
                 All ({history.length})
               </button>
@@ -169,11 +181,10 @@ function HistoryPage() {
                 <button
                   key={category}
                   onClick={() => setFilter(category)}
-                  className={`px-4 py-2 rounded-lg font-semibold ${
-                    filter === category
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
+                  className={`px-4 py-2 rounded-lg font-semibold ${filter === category
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
                 >
                   {category} ({history.filter(h => h.category === category).length})
                 </button>
@@ -217,15 +228,14 @@ function HistoryPage() {
                     <div className="text-gray-800 font-medium mb-2">
                       "{item.message.substring(0, 100)}{item.message.length > 100 ? '...' : ''}"
                     </div>
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center flex-wrap gap-2">
                       <span className="text-xs bg-blue-100 text-blue-800 px-3 py-1 rounded-full font-semibold">
                         {item.category}
                       </span>
-                      <span className={`text-xs px-3 py-1 rounded-full font-semibold ${
-                        item.urgency === 'High' ? 'bg-red-200 text-red-900' :
+                      <span className={`text-xs px-3 py-1 rounded-full font-semibold ${item.urgency === 'High' ? 'bg-red-200 text-red-900' :
                         item.urgency === 'Medium' ? 'bg-yellow-200 text-yellow-900' :
-                        'bg-green-200 text-green-900'
-                      }`}>
+                          'bg-green-200 text-green-900'
+                        }`}>
                         {item.urgency} Urgency
                       </span>
                       <span className="text-xs bg-gray-100 text-gray-700 px-3 py-1 rounded-full font-semibold">
@@ -234,10 +244,32 @@ function HistoryPage() {
                       <span className="text-xs bg-gray-100 text-gray-700 px-3 py-1 rounded-full font-semibold">
                         🤖 {(item.agentFollowUps || []).length} follow-ups
                       </span>
+                      <span className={`text-xs px-3 py-1 rounded-full font-semibold ${(item.workflowStatus || 'Open') === 'Open' ? 'bg-yellow-100 text-yellow-800' :
+                          item.workflowStatus === 'In Progress' ? 'bg-blue-100 text-blue-800' :
+                            item.workflowStatus === 'Reopened' ? 'bg-red-100 text-red-800' :
+                              'bg-green-100 text-green-800'
+                        }`}>
+                        {(item.workflowStatus || 'Open') === 'Open' ? '🟡' :
+                          item.workflowStatus === 'In Progress' ? '🔵' :
+                            item.workflowStatus === 'Reopened' ? '🔴' : '🟢'} {item.workflowStatus || 'Open'}
+                      </span>
                     </div>
                   </div>
-                  <div className="text-gray-400 ml-4">
-                    {expandedIndex === index ? '▲' : '▼'}
+                  <div className="flex items-center gap-3 ml-4">
+                    <select
+                      value={item.workflowStatus || 'Open'}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => { e.stopPropagation(); updateWorkflowStatus(item.id, e.target.value) }}
+                      className="text-xs border border-gray-300 rounded-md px-2 py-1 bg-white focus:ring-2 focus:ring-blue-400 cursor-pointer"
+                    >
+                      <option value="Open">🟡 Open</option>
+                      <option value="In Progress">🔵 In Progress</option>
+                      <option value="Reopened">🔴 Reopened</option>
+                      <option value="Complete">🟢 Complete</option>
+                    </select>
+                    <div className="text-gray-400">
+                      {expandedIndex === index ? '▲' : '▼'}
+                    </div>
                   </div>
                 </div>
               </div>

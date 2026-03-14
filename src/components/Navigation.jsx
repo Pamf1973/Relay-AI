@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 
 function Navigation() {
   const location = useLocation()
-  
+
   const isActive = (path) => {
     return location.pathname === path
   }
@@ -26,41 +26,46 @@ function Navigation() {
           <div className="flex space-x-1">
             <Link
               to="/"
-              className={`px-4 py-2 rounded ${
-                isActive('/') 
-                  ? 'bg-blue-700 font-semibold' 
+              className={`px-4 py-2 rounded ${isActive('/')
+                  ? 'bg-blue-700 font-semibold'
                   : 'hover:bg-blue-500'
-              }`}
+                }`}
             >
               Home
             </Link>
             <Link
               to="/analyze"
-              className={`px-4 py-2 rounded ${
-                isActive('/analyze') 
-                  ? 'bg-blue-700 font-semibold' 
+              className={`px-4 py-2 rounded ${isActive('/analyze')
+                  ? 'bg-blue-700 font-semibold'
                   : 'hover:bg-blue-500'
-              }`}
+                }`}
             >
               Analyze
             </Link>
             <Link
               to="/history"
-              className={`px-4 py-2 rounded ${
-                isActive('/history') 
-                  ? 'bg-blue-700 font-semibold' 
+              className={`px-4 py-2 rounded ${isActive('/history')
+                  ? 'bg-blue-700 font-semibold'
                   : 'hover:bg-blue-500'
-              }`}
+                }`}
             >
               History
             </Link>
             <Link
-              to="/dashboard"
-              className={`px-4 py-2 rounded ${
-                isActive('/dashboard') 
-                  ? 'bg-blue-700 font-semibold' 
+              to="/workflow"
+              className={`px-4 py-2 rounded ${isActive('/workflow')
+                  ? 'bg-blue-700 font-semibold'
                   : 'hover:bg-blue-500'
-              }`}
+                }`}
+            >
+              Workflow
+            </Link>
+            <Link
+              to="/dashboard"
+              className={`px-4 py-2 rounded ${isActive('/dashboard')
+                  ? 'bg-blue-700 font-semibold'
+                  : 'hover:bg-blue-500'
+                }`}
             >
               Dashboard
             </Link>
